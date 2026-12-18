@@ -147,7 +147,7 @@ def draw():
                       (255, 660, 8), (775, 665, 9)]:
         star(x, y, r, AMBER)
     # crescent moon behind the head, upper right
-    ellipse(688, 372, 118, 118, AMBER)
+    ellipse(688, 372, 118, 118, (196, 148, 84))
     ellipse(742, 340, 104, 104, NAVY)
     # retro horizon stripes, lower field
     for i, c in enumerate([TEAL, AMBER, ORANGE, RED]):
@@ -179,7 +179,7 @@ def draw():
     # eyes: two lit amber discs with cream cores
     for ex in (462, 562):
         ellipse(ex, 500, 27, 27, AMBER)
-        ellipse(ex, 500, 11, 11, CREAM)
+        ellipse(ex, 500, 13, 13, (255, 250, 230))
     # mouth grille
     for i in range(5):
         x = 462 + i * 25
@@ -190,9 +190,8 @@ def draw():
     star(512, 756, 18, AMBER)
     # orbit ring front arc + satellite dot
     ring(512, 505, 330, 118, 13, TEAL, rot=-0.32, a0=0.15, a1=2.9)
-    ellipse(806, 414, 24, 24, RED)
-    ellipse(806, 414, 24, 24, RED)
-    ring(806, 414, 24, 24, 7, CREAM)
+    ellipse(806, 414, 17, 17, AMBER)
+    ring(806, 414, 17, 17, 6, CREAM)
     # lettering bands
     text(512, 142, "NIGHT SHIFT", 8, CREAM)
     text(512, 828, "OPERATOR", 8, CREAM)
