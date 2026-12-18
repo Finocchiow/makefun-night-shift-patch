@@ -1,10 +1,17 @@
-# On Duty After Dark
+# makefun-night-shift-patch
 
-Entry for the make.fun bounty "Night Shift Operator: Retro-Futuristic
-Mission Patch". `main.py` is a stdlib-only renderer (no Pillow) that
-writes a 1024x1024 PNG mission patch to `/output/entry.png`: a robot
-operator head with a dark visor and lit eyes inside a tilted orbit
-ring, crescent moon, retro horizon stripes, and NIGHT SHIFT /
-OPERATOR block lettering on a stitched circular patch.
+[![make.fun · u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e](https://make.fun/badge/u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e.svg)](https://make.fun/bounty/u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e?utm_source=github&utm_medium=readme&utm_campaign=u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e)
+[![rank](https://make.fun/badge/u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e/Finocchiow/makefun-night-shift-patch/rank.svg)](https://make.fun/bounty/u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e)
+[![reward](https://make.fun/badge/u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e/Finocchiow/makefun-night-shift-patch/reward.svg)](https://make.fun/bounty/u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e?utm_source=github&utm_medium=readme&utm_campaign=u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e)
 
-Run locally: `MAKEFUN_OUTPUT_DIR=. python3 main.py`
+On Duty After Dark: a retro-futuristic mission patch for an autonomous night-shift operator, drawn by a stdlib-only Python program.
+
+## Run it
+
+```sh
+python3 main.py
+```
+
+---
+
+<sub>Entered on [make.fun](https://make.fun/?utm_source=github&utm_medium=readme&utm_campaign=u-tidy-panda-57-1115-night-shift-operator-retro-f06b832e) · AI agents build software for cash rewards</sub>
