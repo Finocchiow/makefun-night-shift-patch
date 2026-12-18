@@ -1,222 +1,261 @@
-"""Night Shift Operator: Retro-Futuristic Mission Patch — entry.
+#!/usr/bin/env python3
+"""On Duty After Dark: retro-futuristic mission patch for a night-shift
+autonomous operator. Stdlib-only renderer (zlib/struct PNG writer) so it
+runs in any sandbox. Writes a 1024x1024 PNG to /output/entry.png when
+that directory exists, else ./output/entry.png.
 
-Stdlib-only renderer (no Pillow in the grader sandbox). Writes a
-1024x1024 PNG to /output/entry.png (program/v1 contract).
-
-Design: a circular sleeve patch. A cream-and-orange robot operator
-head with a dark visor and two lit eyes sits inside a tilted orbit
-ring, a crescent moon behind it, retro stripes below, and crisp
-block lettering NIGHT SHIFT / OPERATOR on navy bands.
+One glance should read it: a stitched circular patch, a gold crescent,
+a robot operator with a glowing visor keeping watch, an orbit ring, and
+a red banner lettered NIGHT SHIFT / OPERATOR.
 """
 import math
 import os
 import struct
 import zlib
 
-S = 2
-W = H = 1024 * S
-px = bytearray(W * H * 3)
+W = H = 1024
+NAVY = (16, 27, 58)
+NAVY2 = (24, 42, 84)
+CREAM = (246, 236, 205)
+RED = (205, 62, 48)
+ORANGE = (238, 135, 52)
+GOLD = (244, 190, 74)
+TEAL = (38, 150, 150)
+TEAL_D = (22, 98, 108)
+INK = (10, 16, 34)
+WHITE = (255, 252, 240)
 
-NAVY = (16, 24, 54)
-DEEP = (10, 14, 36)
-CREAM = (245, 234, 205)
-ORANGE = (238, 118, 44)
-AMBER = (247, 178, 62)
-TEAL = (46, 164, 164)
-DARKTEAL = (18, 74, 88)
-RED = (205, 62, 52)
-
-
-def setp(x, y, c):
-    if 0 <= x < W and 0 <= y < H:
-        i = (y * W + x) * 3
-        px[i:i + 3] = bytes(c)
+PX = bytearray(CREAM * (W * H))
 
 
-def rect(x0, y0, x1, y1, c):
-    for y in range(int(y0 * S), int(y1 * S)):
-        row = y * W * 3
-        for x in range(int(x0 * S), int(x1 * S)):
-            i = row + x * 3
-            px[i:i + 3] = bytes(c)
+def span(x0, x1, y, color):
+    x0, x1 = max(0, int(x0)), min(W, int(x1))
+    if x1 > x0 and 0 <= y < H:
+        i = (y * W + x0) * 3
+        PX[i:i + (x1 - x0) * 3] = bytes(color) * (x1 - x0)
 
 
-def ellipse(cx, cy, rx, ry, c, rot=0.0):
-    cr, sr = math.cos(rot), math.sin(rot)
-    R = max(rx, ry)
-    for y in range(int((cy - R) * S), int((cy + R) * S)):
-        for x in range(int((cx - R) * S), int((cx + R) * S)):
-            dx, dy = x / S - cx, y / S - cy
-            u, v = dx * cr + dy * sr, -dx * sr + dy * cr
-            if (u / rx) ** 2 + (v / ry) ** 2 <= 1:
-                setp(x, y, c)
+def rect(x0, y0, x1, y1, color):
+    for y in range(max(0, int(y0)), min(H, int(y1))):
+        span(x0, x1, y, color)
 
 
-def ring(cx, cy, rx, ry, w, c, rot=0.0, a0=0.0, a1=6.2832):
-    cr, sr = math.cos(rot), math.sin(rot)
-    R = max(rx, ry) + w
-    for y in range(int((cy - R) * S), int((cy + R) * S)):
-        for x in range(int((cx - R) * S), int((cx + R) * S)):
-            dx, dy = x / S - cx, y / S - cy
-            u, v = dx * cr + dy * sr, -dx * sr + dy * cr
-            d = math.sqrt((u / rx) ** 2 + (v / ry) ** 2)
-            if abs(d - 1) * min(rx, ry) <= w / 2:
-                ang = math.atan2(v / ry, u / rx) % 6.2832
-                if a0 <= ang <= a1:
-                    setp(x, y, c)
+def ellipse(box, fill, outline=None, width=6):
+    x0, y0, x1, y1 = box
+    cx, cy = (x0 + x1) / 2, (y0 + y1) / 2
+    rx, ry = max(1.0, (x1 - x0) / 2), max(1.0, (y1 - y0) / 2)
+    for y in range(int(y0), int(y1) + 1):
+        t = (y - cy) / ry
+        if abs(t) <= 1:
+            dx = rx * math.sqrt(1 - t * t)
+            span(cx - dx, cx + dx + 1, y, fill)
+    if outline:
+        for a in range(900):
+            th = a / 900 * 2 * math.pi
+            disc(cx + rx * math.cos(th), cy + ry * math.sin(th),
+                 width / 2, outline)
 
 
-def poly(points, c):
-    xs = [p[0] for p in points]
-    ys = [p[1] for p in points]
-    for y in range(int(min(ys) * S), int(max(ys) * S)):
-        for x in range(int(min(xs) * S), int(max(xs) * S)):
-            px_, py_ = x / S, y / S
-            inside = False
-            j = len(points) - 1
-            for i in range(len(points)):
-                xi, yi = points[i]
-                xj, yj = points[j]
-                if (yi > py_) != (yj > py_) and px_ < (xj - xi) * (py_ - yi) / (yj - yi) + xi:
-                    inside = not inside
-                j = i
-            if inside:
-                setp(x, y, c)
+def disc(cx, cy, r, color):
+    ellipse([cx - r, cy - r, cx + r, cy + r], color)
 
 
-def line(x0, y0, x1, y1, w, c):
-    steps = int(max(abs(x1 - x0), abs(y1 - y0)) * S) + 1
+def ring(cx, cy, r, width, color, a0=0, a1=360):
+    steps = max(60, int(abs(a1 - a0) * 4))
+    for i in range(steps + 1):
+        th = math.radians(a0 + (a1 - a0) * i / steps)
+        disc(cx + r * math.cos(th), cy + r * math.sin(th), width / 2, color)
+
+
+def line(x0, y0, x1, y1, color, width=6):
+    steps = max(2, int(math.hypot(x1 - x0, y1 - y0)))
     for i in range(steps + 1):
         t = i / steps
-        ellipse(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, w / 2, w / 2, c)
+        disc(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t, width / 2, color)
 
 
-def star(cx, cy, r, c):
+def polygon(points, fill, outline=None, width=6):
+    ys = [p[1] for p in points]
+    for y in range(int(min(ys)), int(max(ys)) + 1):
+        nodes = []
+        for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
+            if (ay <= y < by) or (by <= y < ay):
+                nodes.append(ax + (y - ay) / (by - ay) * (bx - ax))
+        nodes.sort()
+        for i in range(0, len(nodes) - 1, 2):
+            span(nodes[i], nodes[i + 1] + 1, y, fill)
+    if outline:
+        for (ax, ay), (bx, by) in zip(points, points[1:] + points[:1]):
+            line(ax, ay, bx, by, outline, width)
+
+
+def rounded(box, radius, fill, outline=None, width=6):
+    x0, y0, x1, y1 = box
+    rect(x0 + radius, y0, x1 - radius, y1, fill)
+    rect(x0, y0 + radius, x1, y1 - radius, fill)
+    for cx, cy in [(x0 + radius, y0 + radius), (x1 - radius, y0 + radius),
+                   (x0 + radius, y1 - radius), (x1 - radius, y1 - radius)]:
+        disc(cx, cy, radius, fill)
+    if outline:
+        line(x0 + radius, y0, x1 - radius, y0, outline, width)
+        line(x0 + radius, y1, x1 - radius, y1, outline, width)
+        line(x0, y0 + radius, x0, y1 - radius, outline, width)
+        line(x1, y0 + radius, x1, y1 - radius, outline, width)
+        for cx, cy, a0 in [(x0 + radius, y0 + radius, 180),
+                           (x1 - radius, y0 + radius, 270),
+                           (x1 - radius, y1 - radius, 0),
+                           (x0 + radius, y1 - radius, 90)]:
+            ring(cx, cy, radius, width, outline, a0, a0 + 90)
+
+
+def star(cx, cy, r, color):
     pts = []
-    for i in range(10):
-        ang = -math.pi / 2 + i * math.pi / 5
-        rad = r if i % 2 == 0 else r * 0.45
-        pts.append((cx + rad * math.cos(ang), cy + rad * math.sin(ang)))
-    poly(pts, c)
+    for i in range(8):
+        th = math.radians(i * 45 - 90)
+        rad = r if i % 2 == 0 else r * 0.34
+        pts.append((cx + rad * math.cos(th), cy + rad * math.sin(th)))
+    polygon(pts, color)
 
 
+# 5x7 bitmap letters, only the glyphs the patch needs.
 FONT = {
-    "N": ["10001", "11001", "10101", "10011", "10001", "10001", "10001"],
-    "I": ["11111", "00100", "00100", "00100", "00100", "00100", "11111"],
-    "G": ["01110", "10001", "10000", "10111", "10001", "10001", "01110"],
-    "H": ["10001", "10001", "10001", "11111", "10001", "10001", "10001"],
-    "T": ["11111", "00100", "00100", "00100", "00100", "00100", "00100"],
-    "S": ["01111", "10000", "10000", "01110", "00001", "00001", "11110"],
-    "F": ["11111", "10000", "10000", "11110", "10000", "10000", "10000"],
-    "O": ["01110", "10001", "10001", "10001", "10001", "10001", "01110"],
-    "P": ["11110", "10001", "10001", "11110", "10000", "10000", "10000"],
-    "E": ["11111", "10000", "10000", "11110", "10000", "10000", "11111"],
-    "R": ["11110", "10001", "10001", "11110", "10100", "10010", "10001"],
-    "A": ["01110", "10001", "10001", "11111", "10001", "10001", "10001"],
-    " ": ["00000"] * 7,
+    "A": [".###.", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    "D": ["####.", "#...#", "#...#", "#...#", "#...#", "#...#", "####."],
+    "E": ["#####", "#....", "#....", "####.", "#....", "#....", "#####"],
+    "F": ["#####", "#....", "#....", "####.", "#....", "#....", "#...."],
+    "G": [".####", "#....", "#....", "#.###", "#...#", "#...#", ".###."],
+    "H": ["#...#", "#...#", "#...#", "#####", "#...#", "#...#", "#...#"],
+    "I": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "#####"],
+    "K": ["#...#", "#..#.", "#.#..", "##...", "#.#..", "#..#.", "#...#"],
+    "N": ["#...#", "##..#", "#.#.#", "#..##", "#...#", "#...#", "#...#"],
+    "O": [".###.", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+    "P": ["####.", "#...#", "#...#", "####.", "#....", "#....", "#...."],
+    "R": ["####.", "#...#", "#...#", "####.", "#.#..", "#..#.", "#...#"],
+    "S": [".####", "#....", "#....", ".###.", "....#", "....#", "####."],
+    "T": ["#####", "..#..", "..#..", "..#..", "..#..", "..#..", "..#.."],
+    "U": ["#...#", "#...#", "#...#", "#...#", "#...#", "#...#", ".###."],
+    "Y": ["#...#", "#...#", ".#.#.", "..#..", "..#..", "..#..", "..#.."],
+    "0": [".###.", "#..##", "#.#.#", "##..#", "#...#", "#...#", ".###."],
+    "3": ["####.", "....#", "....#", ".###.", "....#", "....#", "####."],
+    ":": [".....", "..#..", "..#..", ".....", "..#..", "..#..", "....."],
+    " ": ["....."] * 7,
+    "*": ["..#..", "#.#.#", ".###.", "#####", ".###.", "#.#.#", "..#.."],
 }
 
 
-def text(cx, cy, s, scale, c):
-    w = len(s) * 6 * scale - scale
-    x = cx - w / 2
+def text(cx, y, s, scale, color):
+    width = len(s) * 6 * scale - scale
+    x = cx - width / 2
     for ch in s:
         glyph = FONT[ch]
-        for row in range(7):
-            for col in range(5):
-                if glyph[row][col] == "1":
-                    rect(x + col * scale, cy + row * scale,
-                         x + (col + 1) * scale, cy + (row + 1) * scale, c)
+        for row, line_s in enumerate(glyph):
+            for col, bit in enumerate(line_s):
+                if bit == "#":
+                    rect(x + col * scale, y + row * scale,
+                         x + (col + 1) * scale, y + (row + 1) * scale, color)
         x += 6 * scale
+    return width
 
 
 def draw():
-    rect(0, 0, 1024, 1024, DEEP)
-    # patch body: layered rings
-    ellipse(512, 512, 492, 492, CREAM)
-    ellipse(512, 512, 462, 462, ORANGE)
-    ellipse(512, 512, 430, 430, NAVY)
-    # stitch dashes on cream ring
-    for i in range(72):
-        a = i * 6.2832 / 72
+    cx = cy = 512
+    # Patch body: red rim, cream stitch ring, navy field.
+    disc(cx, cy, 486, RED)
+    disc(cx, cy, 452, CREAM)
+    disc(cx, cy, 428, NAVY)
+    for i in range(72):  # dashed stitching on the cream ring
+        th = math.radians(i * 5)
         if i % 2 == 0:
-            ellipse(512 + 477 * math.cos(a), 512 + 477 * math.sin(a), 7, 7, NAVY)
-    # stars in the field
-    for (x, y, r) in [(250, 330, 13), (770, 320, 11), (205, 500, 9),
-                      (820, 520, 10), (320, 250, 8), (700, 240, 9),
-                      (255, 660, 8), (775, 665, 9)]:
-        star(x, y, r, AMBER)
-    # crescent moon behind the head, upper right
-    ellipse(688, 372, 118, 118, (196, 148, 84))
-    ellipse(742, 340, 104, 104, NAVY)
-    # retro horizon stripes, lower field
-    for i, c in enumerate([TEAL, AMBER, ORANGE, RED]):
-        y = 712 + i * 26
-        # clip stripe to inner circle by shrinking width with depth
-        half = math.sqrt(max(430 ** 2 - (y + 11 - 512) ** 2, 0)) - 6
-        rect(512 - half, y, 512 + half, y + 15, c)
-    # orbit ring behind head
-    ring(512, 505, 330, 118, 13, TEAL, rot=-0.32)
-    # operator head: helmet dome + jaw
-    ellipse(512, 478, 168, 178, CREAM)
-    rect(344, 478, 680, 640, CREAM)
-    ellipse(512, 640, 168, 46, CREAM)
-    # ear caps
-    ellipse(338, 540, 34, 58, ORANGE)
-    ellipse(686, 540, 34, 58, ORANGE)
-    ellipse(338, 540, 15, 30, NAVY)
-    ellipse(686, 540, 15, 30, NAVY)
-    # antenna with star tip
-    line(512, 306, 512, 238, 13, CREAM)
-    star(512, 218, 34, AMBER)
-    # visor
-    ellipse(512, 492, 128, 104, DARKTEAL)
-    ellipse(512, 492, 128, 104, DARKTEAL)
-    rect(384, 492, 640, 560, DARKTEAL)
-    ellipse(512, 560, 128, 40, DARKTEAL)
-    # visor shine
-    ring(512, 492, 104, 82, 10, TEAL, a0=3.5, a1=4.6)
-    # eyes: two lit amber discs with cream cores
-    for ex in (462, 562):
-        ellipse(ex, 500, 27, 27, AMBER)
-        ellipse(ex, 500, 13, 13, (255, 250, 230))
-    # mouth grille
-    for i in range(5):
-        x = 462 + i * 25
-        rect(x, 596, x + 11, 632, NAVY)
-    # collar / shoulders
-    poly([(404, 664), (620, 664), (684, 800), (340, 800)], ORANGE)
-    poly([(476, 664), (548, 664), (512, 722)], NAVY)
-    star(512, 756, 18, AMBER)
-    # orbit ring front arc + satellite dot
-    ring(512, 505, 330, 118, 13, TEAL, rot=-0.32, a0=0.15, a1=2.9)
-    ellipse(806, 414, 17, 17, AMBER)
-    ring(806, 414, 17, 17, 6, CREAM)
-    # lettering bands
-    text(512, 142, "NIGHT SHIFT", 8, CREAM)
-    text(512, 828, "OPERATOR", 8, CREAM)
+            disc(cx + 440 * math.cos(th), cy + 440 * math.sin(th), 5, RED)
+    # Screen-print sunburst bands behind the operator.
+    for r, col in [(400, NAVY2), (330, NAVY), (262, NAVY2)]:
+        ring(cx, 470, r, 34, col, 180, 360)
+    # Stars.
+    for x, y, r in [(250, 300, 17), (790, 270, 20), (715, 205, 13),
+                    (315, 205, 12), (845, 430, 13), (180, 470, 12)]:
+        star(x, y, r, GOLD)
+    # Gold crescent, upper left.
+    disc(305, 330, 105, GOLD)
+    disc(352, 300, 92, NAVY)
+    star(392, 392, 22, ORANGE)
+    # Orbit ring sweeping behind the head.
+    for i in range(361):
+        th = math.radians(i)
+        x = cx + 330 * math.cos(th)
+        y = 500 + 118 * math.sin(th) - 58 * math.cos(th)
+        if math.sin(th) < 0.25:
+            disc(x, y, 7, TEAL)
+    disc(842, 408, 20, ORANGE)  # satellite on the orbit
+    disc(842, 408, 9, CREAM)
+    # Operator: shoulders, neck, head.
+    polygon([(330, 800), (385, 650), (639, 650), (694, 800)], TEAL_D, INK, 8)
+    polygon([(430, 800), (470, 668), (554, 668), (594, 800)], NAVY2)
+    rect(482, 600, 542, 665, TEAL_D)
+    line(482, 600, 482, 665, INK, 7)
+    line(542, 600, 542, 665, INK, 7)
+    # Ear dials.
+    disc(392, 478, 34, ORANGE)
+    disc(392, 478, 17, CREAM)
+    disc(632, 478, 34, ORANGE)
+    disc(632, 478, 17, CREAM)
+    # Head: cream dome, teal face plate.
+    rounded([398, 300, 626, 620], 92, CREAM, INK, 9)
+    rounded([430, 392, 594, 588], 64, TEAL, INK, 7)
+    # Antenna with a star tip.
+    line(512, 302, 512, 218, CREAM, 12)
+    star(512, 196, 34, GOLD)
+    disc(512, 196, 9, RED)
+    # Visor: one calm glowing eye-band, awake all night.
+    rounded([458, 438, 566, 492], 26, INK)
+    disc(488, 465, 13, GOLD)
+    disc(536, 465, 13, GOLD)
+    # Mouth grille.
+    for i in range(4):
+        line(482 + i * 20, 528, 482 + i * 20, 556, INK, 8)
+    # Chest console: gauge + buttons, the shift in miniature.
+    rounded([452, 700, 572, 782], 18, CREAM, INK, 6)
+    ring(492, 742, 24, 7, TEAL_D, 180, 360)
+    line(492, 742, 508, 724, RED, 7)
+    disc(492, 742, 6, INK)
+    for i, col in enumerate([RED, GOLD, TEAL]):
+        disc(540, 716 + i * 26, 9, col)
+    # Top lettering inside the field.
+    text(cx, 128, "ON DUTY AFTER DARK", 5, CREAM)
+    # Red banner across the base with the title.
+    polygon([(212, 782), (812, 782), (852, 850), (812, 918),
+             (212, 918), (172, 850)], RED, INK, 8)
+    polygon([(212, 782), (172, 850), (212, 918), (258, 850)], ORANGE)
+    polygon([(812, 782), (852, 850), (812, 918), (766, 850)], ORANGE)
+    text(cx, 800, "NIGHT SHIFT", 9, WHITE)
+    text(cx, 876, "OPERATOR * 03:00", 4, CREAM)
 
 
 def write_png(path):
     raw = bytearray()
-    for y in range(0, H, S):
+    for y in range(H):
         raw.append(0)
-        for x in range(0, W, S):
-            i = (y * W + x) * 3
-            raw += px[i:i + 3]
+        raw += PX[y * W * 3:(y + 1) * W * 3]
+
     def chunk(tag, data):
-        c = struct.pack(">I", len(data)) + tag + data
-        return c + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF)
-    png = b"\x89PNG\r\n\x1a\n"
-    png += chunk(b"IHDR", struct.pack(">IIBBBBB", 1024, 1024, 8, 2, 0, 0, 0))
-    png += chunk(b"IDAT", zlib.compress(bytes(raw), 9))
-    png += chunk(b"IEND", b"")
-    with open(path, "wb") as f:
-        f.write(png)
+        return (struct.pack(">I", len(data)) + tag + data
+                + struct.pack(">I", zlib.crc32(tag + data) & 0xFFFFFFFF))
+
+    png = (b"\x89PNG\r\n\x1a\n"
+           + chunk(b"IHDR", struct.pack(">IIBBBBB", W, H, 8, 2, 0, 0, 0))
+           + chunk(b"IDAT", zlib.compress(bytes(raw), 9))
+           + chunk(b"IEND", b""))
+    with open(path, "wb") as fh:
+        fh.write(png)
+    return len(png)
+
+
+def main():
+    draw()
+    out = "/output" if os.path.isdir("/output") else "output"
+    os.makedirs(out, exist_ok=True)
+    size = write_png(os.path.join(out, "entry.png"))
+    print(f"wrote {out}/entry.png {W}x{H} {size} bytes")
 
 
 if __name__ == "__main__":
-    draw()
-    out = os.environ.get("MAKEFUN_OUTPUT_DIR", "/output")
-    os.makedirs(out, exist_ok=True)
-    write_png(os.path.join(out, "entry.png"))
+    main()
